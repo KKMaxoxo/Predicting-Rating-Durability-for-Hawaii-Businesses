@@ -206,3 +206,59 @@ I trained the model on 75% of the businesses and evaluated it on the remaining 2
 | **Baseline model** | **0.605** | 0.529 | 0.705 | 0.629 |
 
 **Is this model good?** Not yet. Its F1-score of 0.605 is only slightly better than the 0.573 a trivial model gets by predicting that *every* business will fall. It catches 70% of the businesses whose rating fell, but about half of its "will fall" predictions are wrong. Its training F1 (0.603) is nearly identical to its test F1, so it isn't overfitting; it just doesn't have enough information. A business's early average and category alone say little about whether its rating will last.
+
+## Final Model
+
+My final model is a **support vector classifier (SVC)** with an RBF kernel, built in a single sklearn `Pipeline`. Unlike logistic regression, it can learn curved decision boundaries, which lets it use nonlinear patterns in how ratings evolve.
+
+**Features added and why.** On top of the baseline's starting rating and category, I added the other information available after a business's 10th review (spread of early ratings, share of 5-star reviews, share with text, average review length, share with photos, owner response rate, reviewer experience, how fast the first 10 reviews arrived, and island) and transformed several based on what they mean:
+
+- **Squared starting rating and rating spread (x²).** A business starting at 4.5 fell 56% of the time, but one starting at 5.0 fell only 12%, and the drop gets steeper near the top. Squaring lets the model capture that a near-perfect start is disproportionately safer, and that very mixed early ratings are disproportionately risky.
+- **Inverse of days to 10 reviews (1/x).** This turns elapsed time into review *speed*. Ten reviews arriving in a few days often means a launch push or friends and family, which may not reflect what ordinary customers later experience.
+- **Log of review length and reviewer experience.** Both are heavily right-skewed. My hypothesis test showed that businesses whose rating fell had shorter early reviews, and the log lets the model compare short vs. moderate reviews instead of being dominated by a few very long ones.
+- **Standardization of all numeric features.** SVC compares businesses by distance, so without scaling, a feature measured in days would overwhelm one measured as a proportion.
+- **One-hot encoding of island**, alongside the category encoding from the baseline.
+
+**Model selection.** I used `GridSearchCV` with 5-fold cross-validation on the training set, scoring by F1, to tune `C` (0.1, 0.3, 1, 3), which controls how tightly the model fits the training data, and `gamma` ('scale', 0.01), which controls how smooth the decision boundary is. The best combination was **C = 0.1** and **gamma = 0.01**, the smoothest, most regularized options, which suggests the signal in early reviews is broad rather than tied to fine details of individual businesses. The final model was then trained on the full training set and evaluated on the same test set as the baseline.
+
+| Model | Cross-validated F1 | Test F1 | Precision | Recall | Accuracy |
+|---|---|---|---|---|---|
+| Baseline | 0.591 | 0.605 | 0.529 | 0.705 | 0.629 |
+| **Final (SVC)** | **0.604** | **0.608** | 0.519 | 0.733 | 0.619 |
+
+<iframe
+  src="assets/final-confusion-matrix.html"
+  width="600"
+  height="500"
+  frameborder="0"
+></iframe>
+
+**Improvement over the baseline.** The final model improves F1 in cross-validation (0.604 vs. 0.591) and on the held-out test set (0.608 vs. 0.605). It catches more of the businesses whose rating fell (recall 0.73 vs. 0.71), at the cost of slightly more false alarms, which lowers precision and accuracy a little. That is the trade-off F1 is designed to balance, and for this question catching a rating that won't last is the main goal. The gains are modest: a business's early reviews carry a real but limited signal, because whether its rating lasts also depends on what happens after those first 10 reviews (staff turnover, growing crowds, new competition) that no early data can capture. The training F1 (0.604) matches the test F1, so the model is not overfitting.
+
+## Fairness Analysis
+
+I asked whether my final model performs worse for businesses **outside Oahu** than for businesses **on Oahu**. Oahu is the most urban and tourist-heavy island and makes up about 55% of the data, so a model trained mostly on Oahu businesses might not generalize as well to the rest of the state.
+
+- **Group X:** businesses on the other islands (Maui County, Big Island, Kauai)
+- **Group Y:** businesses on Oahu
+- **Evaluation metric:** F1-score, the same metric used to build the model
+- **Null hypothesis:** The model is fair. Its F1-score for Oahu and other-island businesses is roughly the same, and any difference is due to random chance.
+- **Alternative hypothesis:** The model is unfair. Its F1-score is lower for businesses on the other islands than for businesses on Oahu.
+- **Test statistic:** F1 (Oahu) − F1 (other islands)
+- **Significance level:** α = 0.05
+
+| Group | Test businesses | F1 | Share that fell |
+|---|---|---|---|
+| Oahu | 394 | 0.633 | 46% |
+| Other islands | 315 | 0.565 | 33% |
+
+<iframe
+  src="assets/fairness-island.html"
+  width="800"
+  height="500"
+  frameborder="0"
+></iframe>
+
+I shuffled the island labels 1,000 times, keeping the model's predictions and the true outcomes fixed, and recomputed the F1 gap each time. The observed gap of 0.068 was matched or exceeded in 7.3% of shuffles, giving a **p-value of 0.073**.
+
+**Conclusion:** Since 0.073 is above α = 0.05, we **fail to reject the null hypothesis**. There is not enough evidence to conclude that the model performs worse for businesses outside Oahu; a gap this size could plausibly arise by chance. The result is close to the threshold, though, and part of the gap likely comes from the groups themselves: ratings fell more often on Oahu (46% vs. 33%), and F1 tends to be higher when the outcome being predicted is more common. A larger test set would help tell whether the model is genuinely less useful outside Oahu.
