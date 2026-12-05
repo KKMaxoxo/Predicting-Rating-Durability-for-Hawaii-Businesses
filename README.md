@@ -1,5 +1,3 @@
-# Predicting Rating Durability for Hawaii Businesses
-
 by Max Zhang
 
 ## Introduction
@@ -110,6 +108,24 @@ The closer a business started to 4.5, the more likely it was to fall: businesses
 ></iframe>
 
 Among the 10 most common categories, bakeries held their ratings best (only **20%** fell), while restaurants, coffee shops and Japanese restaurants fell **44–50%** of the time, and grocery stores **65%**.
+
+<iframe
+  src="assets/early-spread-box.html"
+  width="800"
+  height="500"
+  frameborder="0"
+></iframe>
+
+Even among businesses with the same high average, consistency matters. Businesses whose rating later fell had more mixed early ratings: the median spread (standard deviation) of their first 10 ratings was **0.67**, compared with **0.52** for businesses that held. A mix of 5s and 3s is a warning sign that a 4.6 average might not last.
+
+<iframe
+  src="assets/durability-map.html"
+  width="800"
+  height="600"
+  frameborder="0"
+></iframe>
+
+Every business in the analysis, colored by whether its early 4.5+ rating held (teal) or fell (coral). Hover over any point to see the business, its category and its early vs. later rating. Falls are especially common on Oahu, where 46% of businesses lost their 4.5+ rating compared with about 32% on the other islands (see the table below).
 
 ### Interesting Aggregates
 
